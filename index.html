@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>실전 홀덤 랩</title>
+<meta name="description" content="펍 홀덤 학습·복기용 트레이너">
+<meta name="theme-color" content="#0d1512">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="홀덤 랩">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="style.css?v=13">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img class="logo-img" src="icons/icon-192.png" alt=""> 실전 홀덤 랩 <small>펍 홀덤 트레이너</small></div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="simple">테이블</button>
+    <button class="tab" data-tab="review">상세 분석</button>
+    <button class="tab" data-tab="equity">승률 계산기</button>
+    <button class="tab" data-tab="ranges">레인지 차트</button>
+    <button class="tab" data-tab="history">기록</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 핸드 리뷰 -->
+  <section id="simple" class="panel active">
+    <div class="table-top">
+      <div class="counter">인원 <button id="nMinus" aria-label="인원 줄이기">−</button><b id="nVal">9</b><button id="nPlus" aria-label="인원 늘리기">+</button></div>
+      <span class="hint">자리를 눌러 <b>내 자리</b>와 <b>상대 액션</b>을 정하세요</span>
+      <button class="btn small" id="tableReset">새 핸드</button>
+    </div>
+    <div class="table-settings">
+      <div class="seg" id="tGame"><button data-v="cash" class="on">캐시</button><button data-v="tour">토너먼트</button></div>
+      <label class="tset">내 스택 <input type="number" id="tStack" value="100" min="1" max="500" step="1"> BB</label>
+      <label class="tset" id="tAnteWrap" hidden><input type="checkbox" id="tAnte" checked> BB 앤티</label>
+      <label class="tset">기본 상대 성향 <select id="tType"></select></label>
+    </div>
+    <div class="street-tabs" id="streetTabs">
+    </div>
+    <div class="table-layout">
+      <div class="table-wrap">
+        <div class="rail"><div class="felt">
+          <div class="felt-logo">실전 홀덤 랩</div>
+          <div class="slots board-cards" data-group="sboard"></div>
+          <div class="pot">팟 <b id="potVal">1.5BB</b></div>
+        </div></div>
+        <div id="seats"></div>
+        <div class="hero-bubble" id="heroBubble" hidden></div>
+      </div>
+      <div class="card-box result" id="sResult"></div>
+    </div>
+  </section>
+
+  <section id="review" class="panel">
+    <div class="cols">
+      <div class="card-box form">
+        <h2>상황 입력 <small>금액은 모두 BB 단위</small></h2>
+
+        <div class="row">
+          <label>게임</label>
+          <div class="seg" id="game">
+            <button data-v="cash" class="on">캐시</button>
+            <button data-v="tour">토너먼트</button>
+          </div>
+          <label class="inline" id="anteWrap" hidden><input type="checkbox" id="ante" checked> BB 앤티</label>
+        </div>
+        <div id="tourBox" class="tour-box" hidden>
+          <label class="check"><input type="checkbox" id="icmOn"> ICM 적용 <small>상금 구조 반영 (버블 · 파이널 테이블)</small></label>
+          <div id="icmFields" hidden>
+            <div class="grid2">
+              <div class="field"><label>상금 비율 (1등부터, 쉼표)</label><input id="payouts" type="text" value="50, 30, 20"></div>
+              <div class="field"><label>다른 테이블 남은 스택 (BB)</label><input id="others" type="text" placeholder="없으면 비워두기 · 예: 25, 40"></div>
+            </div>
+          </div>
+          <div class="field"><label>테이블 스택 (BB) <small>비우면 내 유효 스택과 같다고 봅니다</small></label><div id="stacksGrid" class="stacks-grid"></div></div>
+        </div>
+        <div class="row">
+          <label>전략 기준</label>
+          <div class="seg" id="mode">
+            <button data-v="pub" class="on">펍 익스플로잇</button>
+            <button data-v="gto">GTO</button>
+          </div>
+        </div>
+        <p class="hint" id="modeHint"></p>
+
+        <div class="grid2">
+          <div class="field"><label>테이블 인원</label><select id="n"></select></div>
+          <div class="field"><label>내 포지션</label><select id="pos"></select></div>
+        </div>
+
+        <div class="row"><label>내 카드</label><div class="slots" data-group="hero"></div></div>
+        <div class="row"><label>보드</label><div class="slots" data-group="board"></div></div>
+        <div class="hint" id="streetHint">프리플랍</div>
+
+        <div class="grid3">
+          <div class="field"><label>유효 스택</label><input id="stack" type="number" min="0" step="0.5" value="100"></div>
+          <div class="field"><label title="상대 베팅 포함">현재 팟 <small>(상대 베팅 포함)</small></label><input id="pot" type="number" min="0" step="0.5" value="1.5"></div>
+          <div class="field"><label>콜 금액</label><input id="toCall" type="number" min="0" step="0.5" value="0"></div>
+        </div>
+
+        <div class="grid2">
+          <div class="field"><label>남은 상대 수</label><select id="opp"></select></div>
+          <div class="field"><label>주 상대 포지션</label><select id="vpos"></select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>상대 프리플랍 액션</label>
+            <select id="action">
+              <option value="none">없음 (내가 첫 액션)</option>
+              <option value="limp">림프</option>
+              <option value="raise">오픈 레이즈</option>
+              <option value="3bet">3벳</option>
+              <option value="4bet">4벳 이상</option>
+              <option value="allin">올인 (푸시)</option>
+            </select>
+          </div>
+          <div class="field"><label>솔버 계산 시간</label>
+            <select id="budget">
+              <option value="0.6">빠르게</option>
+              <option value="1" selected>보통</option>
+              <option value="2">정밀하게 (2배)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>상대 추정 레인지 <span id="rangeVal"></span>
+            <span class="auto"><input type="checkbox" id="rangeAuto" checked> 액션 기준 자동</span></label>
+          <input type="range" id="range" min="2" max="100" value="100" disabled>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="analyze">분석하기</button>
+          <button class="btn" id="reset">초기화</button>
+        </div>
+        <p class="err" id="reviewErr"></p>
+      </div>
+
+      <div class="card-box result" id="result">
+        <div class="empty">
+          <div class="big-suits">♠ ♥ ♦ ♣</div>
+          <p>지난 핸드의 상황을 입력하고 <b>분석하기</b>를 누르세요.<br>추천 액션, 승률, 팟 오즈, EV를 알려드립니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 승률 계산기 -->
+  <section id="equity" class="panel">
+    <div class="card-box">
+      <h2>승률 계산기 <small>카드를 비워두면 레인지에서 랜덤</small></h2>
+      <div id="eqPlayers"></div>
+      <div class="actions">
+        <button class="btn" id="eqAdd">+ 플레이어 추가</button>
+      </div>
+      <div class="row"><label>보드</label><div class="slots" data-group="eqBoard"></div></div>
+      <div class="actions">
+        <button class="btn primary" id="eqRun">계산하기</button>
+        <button class="btn" id="eqClear">초기화</button>
+      </div>
+      <p class="err" id="eqErr"></p>
+      <p class="hint" id="eqInfo"></p>
+    </div>
+  </section>
+
+  <!-- 레인지 차트 -->
+  <section id="ranges" class="panel">
+    <div class="card-box">
+      <h2>프리플랍 레인지 차트</h2>
+      <div class="grid3">
+        <div class="field"><label>테이블 인원</label><select id="rgN"></select></div>
+        <div class="field"><label>포지션</label><select id="rgPos"></select></div>
+        <div class="field"><label>상황</label>
+          <select id="rgSpot">
+            <option value="open">첫 진입 (오픈)</option>
+            <option value="vsOpen">오픈 레이즈 상대</option>
+            <option value="vs3bet">3벳 상대</option>
+          </select>
+        </div>
+      </div>
+      <div class="legend" id="rgLegend"></div>
+      <div class="matrix" id="matrix"></div>
+      <p class="hint">시뮬레이션 승률 기반 순위입니다. 솔버 결과가 아니라 학습용 기준선으로 보세요.</p>
+    </div>
+  </section>
+
+  <!-- 기록 -->
+  <section id="history" class="panel">
+    <div class="card-box">
+      <h2>분석 기록 <button class="btn small" id="histClear">전체 삭제</button></h2>
+      <div id="histList"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  학습·복기용 도구입니다. 실제 게임 중 사용은 대부분의 홀덤펍·카지노·대회 규정 위반입니다.
+  포스트플랍: 헤즈업 CFR 솔버(단순화된 베팅 사이즈) · 프리플랍: 내시 푸시/폴드 + 솔버 근사 차트 · 승률: 몬테카를로 시뮬레이션.
+  <div><button class="btn small" id="installBtn" hidden>📲 홈 화면에 앱으로 설치</button></div>
+</footer>
+
+<div class="seat-menu" id="seatMenu" hidden></div>
+
+<!-- 카드 선택 -->
+<div class="modal" id="picker" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <span id="pickerTitle">카드 선택</span>
+      <div>
+        <button class="btn small" id="pickerClear">비우기</button>
+        <button class="btn small" id="pickerClose">닫기</button>
+      </div>
+    </div>
+    <div class="deck" id="deck"></div>
+  </div>
+</div>
+
+<script src="data/preflop-equity.js?v=13"></script>
+<script src="engine.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script src="simple.js?v=13"></script>
+<script>
+/* 웹 앱: 오프라인 캐시 + 설치 버튼 */
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; document.getElementById('installBtn').hidden = false; });
+document.getElementById('installBtn').onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt(); await installEvt.userChoice; installEvt = null;
+  document.getElementById('installBtn').hidden = true;
+};
+</script>
+</body>
+</html>
